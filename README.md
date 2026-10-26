@@ -288,32 +288,25 @@ MIT License
 
 ---
 
-## 📄 中学学区 PDF 批量生成器（Web 图形界面）
+## 📄 单学区 PDF 工具（本地 HTML 界面）
 
-项目还提供了一套基于 Flask 的 Web 图形界面，用于把合并后的中学学区 GeoJSON 批量生成带天地图底图的 PDF 确认图（每所学校一页 A4 横版）。
+将单所学校的 GeoJSON 学区边界叠加天地图，生成一页 A4 横版 PDF。支持中学、小学以及同一学校的多个不连续片区。
 
-### 快速启动
-
-- **Windows**：双击 `python-tools/启动中学学区PDF生成器.bat`，浏览器将自动打开操作页面。
-- **macOS / Linux**：
-  ```bash
-  bash python-tools/启动中学学区PDF生成器.sh
-  ```
-
-打开后访问 `http://127.0.0.1:5000/` 即可使用。
-
-### 主要功能
-
-- 选择或上传 GeoJSON 学区文件
-- 配置天地图服务端 Key（支持多 Key 轮换）
-- 调整出图参数：视野外扩、DPI、字体、底图类型、注记开关等
-- 实时查看运行日志和进度
-- 完成后一键打包下载所有 PDF
-
-### 环境依赖
+首次安装 Python 3.10+ 和出图依赖（在项目根目录执行）：
 
 ```bash
-pip install -r requirements.txt
+python3 -m venv .venv-pdf
+.venv-pdf/bin/python -m pip install -r python-tools/requirements-pdf.txt
 ```
 
-详细说明见 `python-tools/GUI使用说明.md`。
+Windows 对应使用 `python -m venv .venv-pdf` 和 `.venv-pdf\Scripts\python -m pip install -r python-tools\requirements-pdf.txt`。
+
+- **Windows**：双击 `python-tools/启动单学区PDF工具.bat`。
+- **macOS**：双击 `python-tools/启动单学区PDF工具.command`。
+- **Linux**：运行 `bash python-tools/启动单学区PDF工具.command`。
+
+浏览器自动打开 `http://127.0.0.1:5051`。选择或拖入文件、填写自己的天地图服务端 Key、点击生成，即可查看进度并下载 PDF。支持标准地图 / 卫星影像、注记开关、DPI 和视野外扩设置。
+
+这是独立的本地工具，不依赖根目录 `server.py` 或 PostgreSQL；需要联网加载地图。命令行脚本仍可单独运行。当前为单文件出图，不提供多学校批量生成或 ZIP 打包。
+
+详细安装、交付与常见问题见 [PDF 工具使用说明](python-tools/PDF工具使用说明.md)。

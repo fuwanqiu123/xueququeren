@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>学区 PDF · 学区确认图生成工具</title>
+  <style>
+    :root{color-scheme:light;--ink:#172b37;--muted:#6a7c84;--green:#14765d;--line:#dfe7e5;--bg:#f3f6f5}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+    button,input,select,textarea{font:inherit}button,a,input,select,textarea{outline-offset:4px}button{cursor:pointer}button:disabled{cursor:wait;opacity:.6}
+    header{height:78px;border-bottom:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 max(24px,calc((100vw - 1080px)/2))}
+    .brand{display:flex;gap:11px;align-items:center;font-weight:750;font-size:18px;white-space:nowrap}.brand-icon{display:grid;place-items:center;background:var(--green);color:#fff;border-radius:10px;width:36px;height:36px;font-size:20px}.badge{font-size:12px;color:var(--green);background:#e8f2ec;padding:4px 10px;border-radius:30px;white-space:nowrap}
+    main{max-width:1080px;margin:44px auto;padding:0 24px}.eyebrow{font-size:12px;letter-spacing:2px;color:var(--green);font-weight:700}h1{font-size:32px;line-height:1.3;letter-spacing:-1px;margin:10px 0 12px}.intro{color:var(--muted);margin:0 0 30px}.layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px;align-items:start}
+    .panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:28px}.step-title{display:flex;align-items:center;gap:10px;font-weight:700;margin-bottom:16px}.step{font-size:12px;border-radius:50%;background:#eaf3ef;color:var(--green);display:grid;place-items:center;width:24px;height:24px}
+    .drop{position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;min-height:160px;border:1.5px dashed #b9ceC5;border-radius:10px;background:#f9fbfa;text-align:center;padding:20px;transition:.15s}.drop:hover,.drop.over{background:#edf6f0;border-color:var(--green)}.drop:focus-within{outline:2px solid var(--green);outline-offset:3px}.drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.upload-icon{font-size:25px;color:var(--green);margin-bottom:8px}.drop strong{font-size:15px;max-width:100%;overflow-wrap:anywhere}.hint{font-size:12px;color:var(--muted);margin:7px 0 0}.rule{height:1px;background:var(--line);margin:24px 0}
+    label.field-label{display:block;font-size:13px;font-weight:600;margin-bottom:7px}textarea,input[type=number],select{width:100%;border:1px solid #ced9d5;border-radius:8px;background:white;padding:10px 12px;color:var(--ink)}textarea{resize:vertical;min-height:72px;font-size:13px}details.settings{margin:20px 0}summary{cursor:pointer;font-size:13px;color:var(--green);font-weight:600}.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}.check{display:flex;gap:8px;font-size:13px;align-items:center;margin-top:14px}.check input{accent-color:var(--green);width:16px;height:16px}.primary{display:block;background:var(--green);color:white;border:0;border-radius:8px;padding:12px 18px;font-weight:650;width:100%}.primary:hover{background:#0d624b}.note{text-align:center;color:var(--muted);font-size:12px;margin:10px 0 0}
+    .result-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}.result-head h2{font-size:16px;margin:0}.small-tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 7px}.paper-wrap{background:#edf1ef;border-radius:10px;padding:22px 15px}.paper{background:#fff;box-shadow:0 5px 12px #162d3610;padding:12px 14px 10px;aspect-ratio:1.414}.paper-title{font-size:11px;font-weight:650;margin-bottom:7px}.map{display:block;width:100%;height:calc(100% - 25px)}.caption{font-size:11px;text-align:center;color:var(--muted);margin:10px 0 0}.features{display:grid;gap:10px;margin:20px 0 0;padding:0;list-style:none;font-size:13px}.features li:before{content:'✓';color:var(--green);margin-right:10px;font-weight:700}
+    .status{margin-top:20px;padding-top:20px;border-top:1px solid var(--line)}.status-label{display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:600}.track{height:6px;background:#e8eeeb;border-radius:10px;overflow:hidden;margin:12px 0}.fill{height:100%;background:var(--green);width:0;transition:width .3s}.status-text{font-size:12px;color:var(--muted);overflow-wrap:anywhere}.error{color:#ab3535;background:#fff3f1;border:1px solid #f0d5d1;padding:10px 12px;border-radius:8px;font-size:13px;margin-bottom:15px;overflow-wrap:anywhere}.download{display:block;text-align:center;text-decoration:none;background:var(--green);color:#fff;border-radius:8px;padding:10px;margin-top:15px;font-weight:600}.log-box{margin-top:14px;font-size:12px}.log-box summary{font-size:12px;color:var(--muted)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f7f6;padding:10px;max-height:160px;overflow:auto;font-size:11px}footer{font-size:12px;color:var(--muted);margin-top:24px;text-align:center}a{color:var(--green)}[hidden]{display:none!important}
+    @media(max-width:740px){header{height:66px;padding:0 20px}main{margin:28px auto;padding:0 16px}h1{font-size:27px}.layout{grid-template-columns:1fr}.panel{padding:22px}.intro{font-size:14px}.paper-wrap{max-width:400px;margin:auto}.fields{gap:12px}.badge{font-size:11px}}
+  </style>
+</head>
+<body>
+  <header><div class="brand"><span class="brand-icon" aria-hidden="true">▧</span>学区 PDF</div><span class="badge">● 本地运行</span></header>
+  <main>
+    <div class="eyebrow">SCHOOL DISTRICT / PDF EXPORT</div>
+    <h1>一份学区文件，一张确认图。</h1>
+    <p class="intro">上传学校学区边界，自动叠加地图，生成可打印的 PDF。</p>
+    <div class="layout">
+      <form class="panel" id="form">
+        <div class="step-title"><span class="step">1</span>选择学区文件</div>
+        <div class="drop" id="drop">
+          <div class="upload-icon" aria-hidden="true">↥</div>
+          <strong id="filename">点击选择，或将文件拖到这里</strong>
+          <p class="hint" id="filehint">GeoJSON / JSON · 单所学校 · 最大 20 MB</p>
+          <input id="file" name="file" type="file" accept=".geojson,.json" aria-label="选择单所学校学区 GeoJSON 文件" required>
+        </div>
+        <p class="hint">支持 Polygon 和 MultiPolygon；同一学校的多个片区会一起出图。</p>
+        <div class="rule"></div>
+        <div class="step-title"><span class="step">2</span>设置地图</div>
+        <label class="field-label" for="keys">天地图服务端 Key</label>
+        <textarea id="keys" name="keys" rows="2" placeholder="粘贴您的 Key，多个 Key 可换行填写" spellcheck="false" autocomplete="off" required></textarea>
+        <p class="hint">仅用于本次出图，不在浏览器中保存。可在 <a href="https://console.tianditu.gov.cn/" target="_blank" rel="noreferrer">天地图控制台</a> 获取。</p>
+        <details class="settings">
+          <summary>出图设置 <span style="font-weight:400;color:var(--muted)">· 默认即可使用</span></summary>
+          <div class="fields">
+            <div><label class="field-label" for="base_map">底图类型</label><select id="base_map" name="base_map"><option value="vec">标准地图</option><option value="img">卫星影像</option></select></div>
+            <div><label class="field-label" for="dpi">输出清晰度</label><select id="dpi" name="dpi"><option value="150">150 DPI · 快速</option><option value="300" selected>300 DPI · 推荐</option><option value="600">600 DPI · 高清</option></select></div>
+            <div><label class="field-label" for="buffer">视野外扩（米）</label><input id="buffer" name="buffer" type="number" value="1200" min="50" max="10000" step="50" required></div>
+          </div>
+          <label class="check"><input id="annotation" type="checkbox" checked>显示道路、地名等地图文字</label>
+        </details>
+        <div id="error" class="error" role="alert" hidden></div>
+        <button id="submit" class="primary" type="submit">生成学区 PDF <span aria-hidden="true">→</span></button>
+        <p class="note">A4 横版 · 每个文件生成一页 PDF</p>
+      </form>
+      <aside class="panel">
+        <div class="result-head"><h2>您的出图结果</h2><span class="small-tag">PDF</span></div>
+        <div class="paper-wrap" aria-hidden="true"><div class="paper">
+          <div class="paper-title">▰ 学区范围：学校名称</div>
+          <svg class="map" viewBox="0 0 300 170" preserveAspectRatio="xMidYMid slice">
+            <rect width="300" height="170" fill="#f1f1e9"/>
+            <path d="M-5 140Q70 80 110 110T305 60" fill="none" stroke="#d2e4e8" stroke-width="20"/>
+            <path d="M10 0L50 170M95 0L130 170M180 0L205 170M270 0L245 170M0 40L300 27M0 90L300 65M0 145L300 128" stroke="#fff" stroke-width="7"/>
+            <path d="M0 40L300 27M95 0L130 170" stroke="#dddac6" stroke-width="2"/>
+            <path d="M75 46L161 31L211 57L198 113L139 143L93 114L64 79Z" fill="#3185b9" fill-opacity=".25" stroke="#d4564e" stroke-width="2"/>
+            <rect x="106" y="72" width="72" height="24" rx="4" fill="#fff4b0" stroke="#d4564e"/>
+            <text x="142" y="88" text-anchor="middle" fill="#a53e35" font-size="11">学校名称</text>
+          </svg>
+        </div></div>
+        <p class="caption">样式示意 · 实际地图以您上传的学区数据为准</p>
+        <ul class="features"><li>地图底图与学区边界自动叠加</li><li>学校名称、边界填色与图例</li><li>生成后直接下载，便于打印和归档</li></ul>
+        <section class="status" id="status" hidden>
+          <div class="status-label"><span id="status-title">正在生成</span><span id="percent">0%</span></div>
+          <div class="track" id="progress" role="progressbar" aria-label="PDF 生成进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="fill" id="fill"></div></div>
+          <div class="status-text" id="message" role="status" aria-live="polite"></div>
+          <a class="download" id="download" hidden>下载 PDF ↓</a>
+          <details class="log-box"><summary>查看运行详情</summary><pre id="logs"></pre></details>
+        </section>
+      </aside>
+    </div>
+    <footer>文件在本机处理，地图加载需要联网。首次出图可能耗时数分钟，请保持启动窗口开启。</footer>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id);
+    let currentJob = null, timer = null;
+    function remember(id) { try { if (id) sessionStorage.setItem('pdf-job', id); else sessionStorage.removeItem('pdf-job'); } catch (_) {} }
+    function showError(message) { $('error').textContent = message; $('error').hidden = false; }
+    function setBusy(busy) { $('submit').disabled = busy; $('submit').textContent = busy ? '正在生成，请稍候…' : '生成学区 PDF →'; }
+    function fileChanged() {
+      const file = $('file').files[0];
+      $('filename').textContent = file ? file.name : '点击选择，或将文件拖到这里';
+      $('filehint').textContent = file ? `${(file.size / 1024).toFixed(1)} KB · 已选择` : 'GeoJSON / JSON · 单所学校 · 最大 20 MB';
+      $('error').hidden = true;
+    }
+    $('file').addEventListener('change', fileChanged);
+    ['dragenter', 'dragover'].forEach(event => $('drop').addEventListener(event, () => $('drop').classList.add('over')));
+    ['dragleave', 'drop'].forEach(event => $('drop').addEventListener(event, () => $('drop').classList.remove('over')));
+    async function poll() {
+      if (!currentJob) return;
+      try {
+        const response = await fetch(`/api/jobs/${currentJob}`, {cache:'no-store'});
+        const data = await response.json();
+        if (!response.ok) {
+          showError(data.error || '无法读取任务。'); setBusy(false); currentJob = null; remember(null);
+          $('status-title').textContent = '任务不可用'; $('message').textContent = '请重新生成。'; return;
+        }
+        $('status').hidden = false;
+        $('fill').style.width = `${data.progress}%`; $('percent').textContent = `${data.progress}%`;
+        $('progress').setAttribute('aria-valuenow', data.progress);
+        $('message').textContent = data.message;
+        $('logs').textContent = data.logs.join('\n');
+        if (data.status === 'completed') {
+          $('status-title').textContent = '生成完成'; $('download').href = data.download_url;
+          $('download').hidden = false; setBusy(false); return;
+        }
+        if (data.status === 'failed') {
+          $('status-title').textContent = '生成失败'; showError(data.error || '生成失败，请重试。');
+          setBusy(false); remember(null); return;
+        }
+      } catch (_) { $('message').textContent = '与本地服务的连接中断，正在重试，请确认启动窗口仍然开启。'; }
+      timer = setTimeout(poll, 1500);
+    }
+    $('form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const file = $('file').files[0];
+      if (!file) { showError('请先选择学区文件。'); return; }
+      if (!/\.(geojson|json)$/i.test(file.name) || file.size > 20 * 1024 * 1024) { showError('请选择 20 MB 以内的 GeoJSON / JSON 文件。'); return; }
+      if (!$('keys').value.trim()) { showError('请填写天地图服务端 Key。'); return; }
+      clearTimeout(timer); $('error').hidden = true; $('download').hidden = true; setBusy(true);
+      $('status').hidden = false; $('status-title').textContent = '正在生成'; $('message').textContent = '正在提交文件…';
+      $('fill').style.width = '0%'; $('percent').textContent = '0%'; $('progress').setAttribute('aria-valuenow', '0'); $('logs').textContent = '';
+      const formData = new FormData($('form'));
+      formData.set('annotation', String($('annotation').checked));
+      try {
+        const response = await fetch('/api/jobs', {method:'POST', body:formData});
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || '提交失败，请重试。');
+        currentJob = data.job_id; remember(currentJob); $('keys').value = ''; poll();
+      } catch (error) { showError(error.message === 'Failed to fetch' ? '无法连接本地服务，请先启动 PDF 工具。' : error.message); $('status-title').textContent = '未能提交'; $('message').textContent = '检查后可重新生成。'; setBusy(false); }
+    });
+    if (location.protocol === 'file:') { showError('请通过“启动单学区PDF工具”打开此页面，直接双击 HTML 无法生成 PDF。'); $('submit').disabled = true; }
+    else { try { currentJob = sessionStorage.getItem('pdf-job'); } catch (_) {} if (currentJob) { setBusy(true); poll(); } }
+  </script>
+</body>
+</html>

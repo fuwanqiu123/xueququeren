@@ -11,10 +11,12 @@ import os
 import sys
 import io
 import time
-import warnings
-warnings.filterwarnings('ignore')
+import argparse
+import json
 
 import geopandas as gpd
+import matplotlib
+matplotlib.use('Agg')  # 命令行及 Web 后台均使用无窗口绘图
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 from matplotlib.backends.backend_pdf import PdfPages
@@ -47,6 +49,7 @@ TD_URLS = {
     "cva": "http://t{s}.tianditu.gov.cn/cva_c/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=cva&STYLE=default&TILEMATRIXSET=c&FORMAT=tiles&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&tk={k}",
     "cia": "http://t{s}.tianditu.gov.cn/cia_c/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=cia&STYLE=default&TILEMATRIXSET=c&FORMAT=tiles&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&tk={k}",
 }
+TD_URLS = {name: url.replace('http://', 'https://') for name, url in TD_URLS.items()}
 
 # ---------- 瓦片坐标转换 ----------
 def get_tile_colrow(lon, lat, z):
@@ -81,18 +84,24 @@ def get_key():
 def fetch_tile(url_template, z, x, y, cache_dir, tile_type="base"):
     cache_file = os.path.join(cache_dir, f"{tile_type}/{z}/{y}/{x}.png")
     if os.path.exists(cache_file):
-        return Image.open(cache_file).convert("RGBA")
-    url = url_template.format(s=(x+y)%8, z=z, x=x, y=y, k=get_key())
-    try:
-        r = requests.get(url, timeout=15, headers={"User-Agent":"curl/7.68.0"})
-        if r.status_code == 200 and len(r.content) > 100:
-            img = Image.open(io.BytesIO(r.content)).convert("RGBA")
-            os.makedirs(os.path.dirname(cache_file), exist_ok=True)
-            img.save(cache_file)
-            time.sleep(CONFIG["request_interval"])
-            return img
-    except Exception:
-        pass
+        try:
+            with Image.open(cache_file) as cached:
+                return cached.convert("RGBA")
+        except OSError:
+            os.remove(cache_file)
+    for _ in range(min(len(CONFIG['tianditu_keys']), 3)):
+        url = url_template.format(s=(x+y)%8, z=z, x=x, y=y, k=get_key())
+        try:
+            r = requests.get(url, timeout=12, headers={"User-Agent":"school-district-pdf"})
+            if r.status_code == 200:
+                with Image.open(io.BytesIO(r.content)) as source:
+                    img = source.convert("RGBA")
+                os.makedirs(os.path.dirname(cache_file), exist_ok=True)
+                img.save(cache_file)
+                time.sleep(CONFIG["request_interval"])
+                return img
+        except (requests.RequestException, OSError):
+            continue
     return None
 
 def build_basemap(minx, miny, maxx, maxy, z, cache_dir):
@@ -101,57 +110,55 @@ def build_basemap(minx, miny, maxx, maxy, z, cache_dir):
     tile_w = 256
     cols = c2 - c1 + 1
     rows = r2 - r1 + 1
+    if cols <= 0 or rows <= 0 or cols * rows > 512:
+        raise ValueError('学区范围过大，请上传单所学校的学区文件。')
     base_type = CONFIG["base_map_type"]
     anno_type = "cva" if base_type == "vec" else "cia"
     composite = Image.new("RGBA", (cols * tile_w, rows * tile_w), (255,255,255,255))
+    completed = 0
     for c in range(c1, c2 + 1):
         for r in range(r1, r2 + 1):
             img = fetch_tile(TD_URLS[base_type], z, c, r, cache_dir, base_type)
             if img:
                 composite.paste(img, ((c - c1) * tile_w, (r - r1) * tile_w))
+            else:
+                raise RuntimeError('底图下载失败，请检查网络、天地图服务端 Key 及其配额后重试。')
             if CONFIG["show_annotation"]:
                 img_anno = fetch_tile(TD_URLS[anno_type], z, c, r, cache_dir, anno_type)
                 if img_anno:
                     composite.paste(img_anno, ((c - c1) * tile_w, (r - r1) * tile_w), img_anno)
+                else:
+                    raise RuntimeError('地图注记下载失败，请检查 Key，或关闭地图文字注记后重试。')
+            completed += 1
+            print(f'[PROGRESS] {completed}/{cols * rows}', flush=True)
     t_minx, _, _, t_maxy = get_tile_bounds(c1, r1, z)
     _, t_miny, t_maxx, _ = get_tile_bounds(c2, r2, z)
     return composite, (t_minx, t_miny, t_maxx, t_maxy)
 
 def choose_zoom(width_deg, height_deg, min_px):
-    for z in range(19, 13, -1):
-        ncols = 2**z
-        nrows = 2**(z - 1)
-        tile_w_deg = 360.0 / ncols
-        tile_h_deg = 180.0 / nrows
-        cols = int(width_deg / tile_w_deg) + 3
-        rows = int(height_deg / tile_h_deg) + 3
-        map_px_w = cols * 256
-        map_px_h = rows * 256
+    # 选择满足输出像素的最低层级，避免小图也下载数百张高层级瓦片。
+    best = 1
+    for z in range(1, 20):
+        tile_deg = 360.0 / 2**z
+        cols = int(width_deg / tile_deg) + 2
+        rows = int(height_deg / tile_deg) + 2
         if cols * rows > 512:
-            continue
-        if map_px_w >= min_px and map_px_h >= min_px:
+            break
+        best = z
+        if max(width_deg, height_deg) / tile_deg * 256 >= min_px:
             return z
-    for z in range(19, 13, -1):
-        ncols = 2**z
-        nrows = 2**(z - 1)
-        tile_w_deg = 360.0 / ncols
-        tile_h_deg = 180.0 / nrows
-        cols = int(width_deg / tile_w_deg) + 3
-        rows = int(height_deg / tile_h_deg) + 3
-        if cols * rows <= 512:
-            return z
-    return 14
+    return best
 
 # ---------- 绘制单页 ----------
 def plot_one(gdf, output_pdf, cache_dir):
     # 提取学校名称
-    school_name = os.path.splitext(os.path.basename(output_pdf))[0]
+    school_name = CONFIG.get('school_name') or os.path.splitext(os.path.basename(output_pdf))[0]
     if 'name' in gdf.columns and gdf['name'].notna().any():
-        school_name = str(gdf.iloc[0]['name']).strip()
+        school_name = str(gdf.loc[gdf['name'].notna(), 'name'].iloc[0]).strip() or school_name
     
     # 缓冲出视野（3857下buffer米数，再转回4326）
     gdf_proj = gdf.to_crs(epsg=3857)
-    union_geom = gdf_proj.union_all()
+    union_geom = gdf_proj.union_all() if hasattr(gdf_proj, 'union_all') else gdf_proj.unary_union
     view_3857 = union_geom.buffer(CONFIG["buffer_meters"])
     view_4326 = gpd.GeoDataFrame(geometry=[view_3857], crs='EPSG:3857').to_crs(epsg=4326).iloc[0].geometry
     minx, miny, maxx, maxy = view_4326.bounds
@@ -173,7 +180,7 @@ def plot_one(gdf, output_pdf, cache_dir):
     print(" OK")
     
     # 绘图
-    fig, ax = plt.subplots(figsize=(fig_w, fig_h))
+    fig, ax = plt.subplots(figsize=(page_w, page_h))
     fig.subplots_adjust(left=0, right=1, bottom=0, top=1)
     
     ax.imshow(np.array(basemap_img), extent=[t_minx, t_maxx, t_miny, t_maxy],
@@ -185,8 +192,10 @@ def plot_one(gdf, output_pdf, cache_dir):
     
     # 每个多边形中心标注名称
     for _, row in gdf.iterrows():
-        c = row.geometry.centroid
-        ax.text(c.x, c.y, school_name, fontsize=10, fontweight='bold',
+        parts = row.geometry.geoms if row.geometry.geom_type == 'MultiPolygon' else [row.geometry]
+        for part in parts:
+            c = part.representative_point()
+            ax.text(c.x, c.y, school_name, fontsize=10, fontweight='bold',
                 ha='center', va='center', color='#d62728', zorder=10,
                 bbox=dict(boxstyle='round,pad=0.3', facecolor='yellow',
                          edgecolor='#d62728', alpha=0.95))
@@ -211,41 +220,31 @@ def plot_one(gdf, output_pdf, cache_dir):
     print(f"  [OK] {school_name} -> {output_pdf}")
 
 # ---------- 主流程 ----------
-def main():
-    if len(sys.argv) < 2:
-        print("用法: python 单学区文件转PDF.py <输入geojson文件> [输出PDF路径]")
-        print("示例: python 单学区文件转PDF.py ./data/middle/湘潭市三中.geojson ./output/湘潭市三中.pdf")
-        sys.exit(1)
-    
-    input_file = sys.argv[1]
-    output_pdf = sys.argv[2] if len(sys.argv) > 2 else "./output.pdf"
+def generate_pdf(input_file, output_pdf):
+    """读取单学区文件并出图；异常交由调用方展示。"""
     output_pdf = os.path.abspath(output_pdf)
     
     if not CONFIG["tianditu_keys"] or "你的Key" in str(CONFIG["tianditu_keys"]):
-        print("[!] 请在 CONFIG['tianditu_keys'] 中填入天地图服务端Key")
-        return
-    
-    test_url = f"http://t0.tianditu.gov.cn/vec_c/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=vec&STYLE=default&TILEMATRIXSET=c&FORMAT=tiles&TILEMATRIX=10&TILEROW=176&TILECOL=833&tk={CONFIG['tianditu_keys'][0]}"
-    try:
-        r = requests.get(test_url, timeout=10, headers={"User-Agent":"curl/7.68.0"})
-        key_valid = r.status_code == 200 and len(r.content) > 100
-    except Exception:
-        key_valid = False
-    if not key_valid:
-        print("[!] 天地图Key无效，请检查")
-        return
+        raise ValueError('请填写天地图服务端 Key')
     
     if not os.path.isfile(input_file):
-        print(f"[!] 文件不存在: {input_file}")
-        return
+        raise ValueError(f'文件不存在: {input_file}')
     
     print(f"[*] 读取: {input_file}")
     gdf = gpd.read_file(input_file)
     gdf = gdf[gdf.geometry.type.isin(['Polygon','MultiPolygon'])].copy()
     
     if len(gdf) == 0:
-        print("[!] 没有有效的Polygon数据")
-        return
+        raise ValueError('文件中没有 Polygon / MultiPolygon 学区边界。')
+    if gdf.geometry.is_empty.any() or not gdf.geometry.is_valid.all():
+        raise ValueError('学区包含空或无效几何，请先修复 GeoJSON。')
+    if gdf.crs is None:
+        gdf = gdf.set_crs(epsg=4326)
+    gdf = gdf.to_crs(epsg=4326)
+    bounds = gdf.total_bounds
+    if not np.isfinite(bounds).all() or bounds[0] < -180 or bounds[2] > 180 or bounds[1] <= -85 or bounds[3] >= 85:
+        raise ValueError('坐标超出支持范围，请检查文件坐标系。')
+    plt.rcParams['font.sans-serif'] = [CONFIG['font'], 'Microsoft YaHei', 'PingFang SC', 'Arial Unicode MS', 'DejaVu Sans']
     
     os.makedirs(CONFIG["tile_cache_dir"], exist_ok=True)
     out_dir = os.path.dirname(output_pdf)
@@ -253,6 +252,21 @@ def main():
         os.makedirs(out_dir, exist_ok=True)
     
     plot_one(gdf, output_pdf, CONFIG["tile_cache_dir"])
+
+def main():
+    parser = argparse.ArgumentParser(description='单学区 GeoJSON 转 PDF')
+    parser.add_argument('input_file')
+    parser.add_argument('output_pdf', nargs='?', default='./output.pdf')
+    parser.add_argument('--config', help='JSON 配置文件（由本地 Web 工具传入）')
+    args = parser.parse_args()
+    if args.config:
+        with open(args.config, encoding='utf-8') as source:
+            CONFIG.update(json.load(source))
+    try:
+        generate_pdf(args.input_file, args.output_pdf)
+    except Exception as exc:
+        print(f'[ERROR] {exc}', flush=True)
+        sys.exit(1)
 
 if __name__ == '__main__':
     main()
