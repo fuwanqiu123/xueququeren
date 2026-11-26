@@ -288,32 +288,35 @@ MIT License
 
 ---
 
-## 📄 中学学区 PDF 批量生成器（Web 图形界面）
+## 📄 单学区确认图 PDF 导出网页工具
 
-项目还提供了一套基于 Flask 的 Web 图形界面，用于把合并后的中学学区 GeoJSON 批量生成带天地图底图的 PDF 确认图（每所学校一页 A4 横版）。
+项目附带 `python-tools/单学区文件转PDF.py`：它会读取一个学校的 GeoJSON 学区面，叠加天地图矢量或卫星影像底图、学区范围、学校名称和图例，输出一页 A4 横版 PDF 确认图。
+
+为方便业务人员交付使用，项目根目录新增了本地网页入口 `pdf_generator.html` 和服务程序 `pdf_web_server.py`，不需要手工拼接命令行参数。
 
 ### 快速启动
 
-- **Windows**：双击 `python-tools/启动中学学区PDF生成器.bat`，浏览器将自动打开操作页面。
-- **macOS / Linux**：
-  ```bash
-  bash python-tools/启动中学学区PDF生成器.sh
-  ```
+1. 首次使用先安装依赖：
+   ```bash
+   pip install -r requirements.txt
+   ```
+2. Windows 下双击 `启动学区PDF导出工具.bat`，或在项目根目录执行：
+   ```bash
+   python pdf_web_server.py
+   ```
+3. 浏览器打开 `http://127.0.0.1:5001`。
 
-打开后访问 `http://127.0.0.1:5000/` 即可使用。
+### 网页可配置项
 
-### 主要功能
+- 选择一个 `.geojson` / `.json` 学区边界文件
+- 设置输出文件名、学区边界外扩距离、矢量/影像底图和输出 DPI
+- 选择是否显示道路、地名等底图注记
+- 可临时填写一个或多个天地图服务端 Key；未填写时使用脚本默认配置
 
-- 选择或上传 GeoJSON 学区文件
-- 配置天地图服务端 Key（支持多 Key 轮换）
-- 调整出图参数：视野外扩、DPI、字体、底图类型、注记开关等
-- 实时查看运行日志和进度
-- 完成后一键打包下载所有 PDF
+页面只监听本机地址，上传文件在本机临时目录中生成 PDF，下载完成后自动清理。复杂边界、影像底图或高 DPI 出图耗时会相应增加。
 
-### 环境依赖
+### 保留命令行用法
 
 ```bash
-pip install -r requirements.txt
+python python-tools/单学区文件转PDF.py "输入.geojson" "输出.pdf" --buffer 1200 --dpi 300 --base-map vec
 ```
-
-详细说明见 `python-tools/GUI使用说明.md`。

@@ -1,6 +1,6 @@
-flask==3.0.3
-flask-cors==4.0.1
 psycopg[binary]==3.2.3
+flask>=3.0.0
+flask-cors>=4.0.0
 
 # 中学学区 PDF 生成器（命令行 + Web GUI）依赖
 geopandas>=0.14.0
