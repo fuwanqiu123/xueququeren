@@ -1,6 +1,6 @@
-flask==3.0.3
-flask-cors==4.0.1
 psycopg[binary]==3.2.3
+flask>=3.0.0
+flask-cors>=4.0.0
 
 # 单学区 PDF 工具（命令行 + 本地 HTML 界面）依赖
 -r python-tools/requirements-pdf.txt

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>湘潭市学区确认图 PDF 导出</title>
+  <style>
+    :root { --blue:#1769e0; --blue-dark:#0e55bd; --ink:#172033; --muted:#68758a; --line:#dbe3ee; --bg:#f3f6fa; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; color:var(--ink); font-family:"Microsoft YaHei", "PingFang SC", Arial, sans-serif; background:linear-gradient(145deg,#e9f2ff 0%,var(--bg) 45%,#f7f9fc 100%); }
+    .shell { width:min(960px,calc(100% - 32px)); margin:48px auto; }
+    .hero { display:flex; gap:20px; align-items:center; padding:4px 4px 26px; }
+    .hero-icon { width:56px; height:56px; border-radius:16px; display:grid; place-items:center; color:#fff; font-size:26px; background:linear-gradient(135deg,#1677ff,#1752bf); box-shadow:0 10px 24px #1769e044; }
+    h1 { margin:0 0 7px; font-size:28px; letter-spacing:.3px; } .subtitle { margin:0; color:var(--muted); font-size:14px; }
+    .card { background:#fff; border:1px solid #e5ebf2; border-radius:18px; box-shadow:0 18px 45px #22334b16; overflow:hidden; }
+    .card-head { padding:22px 28px 17px; border-bottom:1px solid #edf1f5; } .card-head h2 { margin:0; font-size:18px; } .card-head p { margin:8px 0 0; color:var(--muted); font-size:13px; }
+    form { padding:25px 28px 28px; } .field { margin-bottom:22px; } label { display:block; margin-bottom:9px; font-weight:700; font-size:14px; } .hint { color:var(--muted); font-size:12px; font-weight:400; }
+    .dropzone { position:relative; border:1.5px dashed #aebfd6; background:#f9fbfe; border-radius:12px; padding:25px; text-align:center; transition:.2s; cursor:pointer; } .dropzone:hover,.dropzone.drag { border-color:var(--blue); background:#f1f7ff; }
+    .dropzone input { position:absolute; inset:0; opacity:0; cursor:pointer; } .dropzone strong { display:block; color:#315172; font-size:15px; } .dropzone span { display:block; margin-top:7px; color:var(--muted); font-size:12px; } .file-name { margin-top:9px; color:#1670d6; font-size:13px; font-weight:700; }
+    .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; } input[type=text],input[type=number],select,textarea { width:100%; border:1px solid #cfd9e6; border-radius:8px; padding:10px 12px; color:var(--ink); font:14px inherit; outline:none; background:#fff; } input:focus,select:focus,textarea:focus { border-color:#468cf0; box-shadow:0 0 0 3px #2187ed1c; } textarea { height:74px; resize:vertical; }
+    .switch-line { display:flex; align-items:center; justify-content:space-between; padding:13px 14px; background:#f8fafc; border:1px solid var(--line); border-radius:9px; } .switch-line label { margin:0; } input[type=checkbox] { width:18px; height:18px; accent-color:var(--blue); }
+    .notice { display:flex; gap:10px; padding:13px 14px; border-radius:9px; background:#fff8e8; color:#71541a; font-size:12px; line-height:1.65; } .notice b { color:#513900; }
+    .actions { display:flex; align-items:center; justify-content:space-between; margin-top:26px; gap:16px; } .status { color:var(--muted); font-size:13px; } button { min-width:180px; border:0; border-radius:9px; padding:12px 19px; color:#fff; background:linear-gradient(135deg,var(--blue),var(--blue-dark)); font:700 14px inherit; cursor:pointer; box-shadow:0 7px 16px #1769e036; } button:hover { filter:brightness(1.05); } button:disabled { cursor:not-allowed; opacity:.62; } .error { margin-top:18px; padding:12px 14px; color:#a12727; border:1px solid #ffd1d1; background:#fff4f4; border-radius:9px; font-size:13px; white-space:pre-wrap; } .hidden { display:none; }
+    .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:1px; margin-top:18px; overflow:hidden; border:1px solid var(--line); border-radius:11px; background:var(--line); } .step { padding:14px; background:#fff; color:var(--muted); font-size:12px; } .step b { display:block; margin-bottom:4px; color:#34506f; font-size:13px; }
+    @media(max-width:640px) { .shell { width:min(100% - 20px,960px); margin:20px auto; } .hero { padding:5px 5px 20px; } h1 { font-size:21px; } .hero-icon { width:46px;height:46px;font-size:21px; } .card-head,form { padding-left:18px;padding-right:18px; } .grid,.steps { grid-template-columns:1fr; } .actions { align-items:stretch; flex-direction:column; } button { width:100%; } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="hero"><div class="hero-icon">▧</div><div><h1>学区确认图 PDF 导出</h1><p class="subtitle">将单个学区 GeoJSON 一键生成带天地图底图的 A4 横版确认图。</p></div></section>
+    <section class="card">
+      <div class="card-head"><h2>选择学区并设置出图参数</h2><p>文件仅在本机临时处理；生成完毕后浏览器会自动下载 PDF。</p></div>
+      <form id="generator-form">
+        <div class="field"><label>学区 GeoJSON <span class="hint">（必选，支持 .geojson / .json，最大 20 MB）</span></label><div class="dropzone" id="dropzone"><input id="geojson" name="geojson" type="file" accept=".geojson,.json,application/geo+json,application/json" required><strong>点击选择文件，或拖放 GeoJSON 到此处</strong><span>一个文件对应一张学校学区确认图</span><div class="file-name" id="file-name"></div></div></div>
+        <div class="grid">
+          <div class="field"><label for="output-name">输出文件名称 <span class="hint">（可选）</span></label><input id="output-name" name="output_name" type="text" placeholder="默认使用原文件名称"></div>
+          <div class="field"><label for="buffer">边界外扩距离（米）</label><input id="buffer" name="buffer_meters" type="number" min="0" max="10000" value="1200"></div>
+          <div class="field"><label for="base-map">底图类型</label><select id="base-map" name="base_map"><option value="vec">矢量地图（推荐）</option><option value="img">卫星影像</option></select></div>
+          <div class="field"><label for="dpi">输出清晰度</label><select id="dpi" name="dpi"><option value="150">150 DPI（较快）</option><option value="300" selected>300 DPI（推荐）</option><option value="450">450 DPI（高清）</option><option value="600">600 DPI（印刷）</option></select></div>
+        </div>
+        <div class="field"><div class="switch-line"><label for="annotation">显示底图道路、地名等注记 <span class="hint">推荐开启</span></label><input id="annotation" type="checkbox" checked></div></div>
+        <div class="field"><label for="keys">天地图服务端 Key <span class="hint">（可选，每行一个；未填写时使用脚本默认配置）</span></label><textarea id="keys" name="tianditu_keys" placeholder="如需临时使用自己的 Key，可粘贴在此处。该值不会显示在页面结果中。"></textarea></div>
+        <div class="notice"><span>ℹ</span><div><b>出图说明：</b>PDF 包含天地图底图、学区半透明范围、学校名称及图例。复杂边界、卫星影像或较高 DPI 会增加生成时间，请耐心等待。</div></div>
+        <div class="actions"><span class="status" id="status">请选择学区文件后开始生成。</span><button id="submit-button" type="submit">生成并下载 PDF</button></div>
+        <div id="error" class="error hidden"></div>
+      </form>
+    </section>
+    <section class="steps"><div class="step"><b>1. 选择边界文件</b>上传一个学校的 GeoJSON 学区面。</div><div class="step"><b>2. 设置出图效果</b>选择底图、留白距离和清晰度。</div><div class="step"><b>3. 下载确认图</b>系统生成 A4 PDF，供确认、打印和归档。</div></section>
+  </main>
+  <script>
+    const form=document.querySelector('#generator-form'), fileInput=document.querySelector('#geojson'), fileName=document.querySelector('#file-name'), dropzone=document.querySelector('#dropzone'), button=document.querySelector('#submit-button'), status=document.querySelector('#status'), errorBox=document.querySelector('#error');
+    function showFile(){fileName.textContent=fileInput.files[0]?`已选择：${fileInput.files[0].name}`:'';}
+    fileInput.addEventListener('change',showFile); ['dragenter','dragover'].forEach(e=>dropzone.addEventListener(e,event=>{event.preventDefault();dropzone.classList.add('drag');})); ['dragleave','drop'].forEach(e=>dropzone.addEventListener(e,event=>{event.preventDefault();dropzone.classList.remove('drag');})); dropzone.addEventListener('drop',event=>{if(event.dataTransfer.files.length){fileInput.files=event.dataTransfer.files;showFile();}});
+    form.addEventListener('submit',async event=>{event.preventDefault();errorBox.classList.add('hidden');if(!fileInput.files[0]){errorBox.textContent='请先选择 GeoJSON 文件。';errorBox.classList.remove('hidden');return;} const formData=new FormData(form);formData.set('annotation',document.querySelector('#annotation').checked?'true':'false');button.disabled=true;button.textContent='正在生成，请稍候…';status.textContent='正在读取边界、下载底图并绘制 PDF，通常需要几十秒。';try{const response=await fetch('/api/generate-pdf',{method:'POST',body:formData});if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.error||'PDF 生成失败。');}const blob=await response.blob();const disposition=response.headers.get('content-disposition')||'';const match=disposition.match(/filename\*=UTF-8''([^;]+)/);const filename=match?decodeURIComponent(match[1]):'学区确认图.pdf';const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);status.textContent='PDF 已生成并开始下载。';}catch(error){errorBox.textContent=error.message;errorBox.classList.remove('hidden');status.textContent='未能生成 PDF，请调整参数后重试。';}finally{button.disabled=false;button.textContent='生成并下载 PDF';}});
+  </script>
+</body>
+</html>

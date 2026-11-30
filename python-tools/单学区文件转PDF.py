@@ -12,7 +12,8 @@ import sys
 import io
 import time
 import argparse
-import json
+import warnings
+warnings.filterwarnings('ignore')
 
 import geopandas as gpd
 import matplotlib
@@ -220,8 +221,43 @@ def plot_one(gdf, output_pdf, cache_dir):
     print(f"  [OK] {school_name} -> {output_pdf}")
 
 # ---------- 主流程 ----------
-def generate_pdf(input_file, output_pdf):
-    """读取单学区文件并出图；异常交由调用方展示。"""
+def parse_args():
+    """解析命令行参数，同时保留原有的最简调用方式。"""
+    parser = argparse.ArgumentParser(
+        description='将单个学区 GeoJSON 导出为带天地图底图的 A4 横版 PDF。'
+    )
+    parser.add_argument('input_file', help='输入 GeoJSON 文件路径')
+    parser.add_argument('output_pdf', nargs='?', default='./output.pdf', help='输出 PDF 路径')
+    parser.add_argument('--buffer', type=int, default=CONFIG['buffer_meters'],
+                        help='学区边界外扩距离（米）')
+    parser.add_argument('--dpi', type=int, choices=[150, 300, 450, 600], default=CONFIG['dpi'],
+                        help='PDF 输出精度')
+    parser.add_argument('--base-map', choices=['vec', 'img'], default=CONFIG['base_map_type'],
+                        help='底图类型：vec=矢量地图，img=卫星影像')
+    parser.add_argument('--no-annotation', action='store_true', help='不叠加底图注记')
+    parser.add_argument('--key', action='append', dest='keys',
+                        help='天地图服务端 Key；可重复传入多个 Key 轮换使用')
+    parser.add_argument('--cache-dir', default=CONFIG['tile_cache_dir'], help='瓦片缓存目录')
+    return parser.parse_args()
+
+
+def main():
+    args = parse_args()
+    input_file = args.input_file
+    output_pdf = args.output_pdf
+
+    # 允许命令行或网页工具按任务覆盖出图参数，未提供时仍使用原有默认配置。
+    CONFIG['buffer_meters'] = args.buffer
+    CONFIG['dpi'] = args.dpi
+    CONFIG['base_map_type'] = args.base_map
+    CONFIG['show_annotation'] = not args.no_annotation
+    CONFIG['tile_cache_dir'] = args.cache_dir
+    if args.keys:
+        CONFIG['tianditu_keys'] = args.keys
+
+    if args.buffer < 0:
+        print('[!] 视野外扩距离不能小于 0')
+        return
     output_pdf = os.path.abspath(output_pdf)
     
     if not CONFIG["tianditu_keys"] or "你的Key" in str(CONFIG["tianditu_keys"]):

@@ -288,25 +288,35 @@ MIT License
 
 ---
 
-## 📄 单学区 PDF 工具（本地 HTML 界面）
+## 📄 单学区确认图 PDF 导出网页工具
 
-将单所学校的 GeoJSON 学区边界叠加天地图，生成一页 A4 横版 PDF。支持中学、小学以及同一学校的多个不连续片区。
+项目附带 `python-tools/单学区文件转PDF.py`：它会读取一个学校的 GeoJSON 学区面，叠加天地图矢量或卫星影像底图、学区范围、学校名称和图例，输出一页 A4 横版 PDF 确认图。
 
-首次安装 Python 3.10+ 和出图依赖（在项目根目录执行）：
+为方便业务人员交付使用，项目根目录新增了本地网页入口 `pdf_generator.html` 和服务程序 `pdf_web_server.py`，不需要手工拼接命令行参数。
+
+### 快速启动
+
+1. 首次使用先安装依赖：
+   ```bash
+   pip install -r requirements.txt
+   ```
+2. Windows 下双击 `启动学区PDF导出工具.bat`，或在项目根目录执行：
+   ```bash
+   python pdf_web_server.py
+   ```
+3. 浏览器打开 `http://127.0.0.1:5001`。
+
+### 网页可配置项
+
+- 选择一个 `.geojson` / `.json` 学区边界文件
+- 设置输出文件名、学区边界外扩距离、矢量/影像底图和输出 DPI
+- 选择是否显示道路、地名等底图注记
+- 可临时填写一个或多个天地图服务端 Key；未填写时使用脚本默认配置
+
+页面只监听本机地址，上传文件在本机临时目录中生成 PDF，下载完成后自动清理。复杂边界、影像底图或高 DPI 出图耗时会相应增加。
+
+### 保留命令行用法
 
 ```bash
-python3 -m venv .venv-pdf
-.venv-pdf/bin/python -m pip install -r python-tools/requirements-pdf.txt
+python python-tools/单学区文件转PDF.py "输入.geojson" "输出.pdf" --buffer 1200 --dpi 300 --base-map vec
 ```
-
-Windows 对应使用 `python -m venv .venv-pdf` 和 `.venv-pdf\Scripts\python -m pip install -r python-tools\requirements-pdf.txt`。
-
-- **Windows**：双击 `python-tools/启动单学区PDF工具.bat`。
-- **macOS**：双击 `python-tools/启动单学区PDF工具.command`。
-- **Linux**：运行 `bash python-tools/启动单学区PDF工具.command`。
-
-浏览器自动打开 `http://127.0.0.1:5051`。选择或拖入文件、填写自己的天地图服务端 Key、点击生成，即可查看进度并下载 PDF。支持标准地图 / 卫星影像、注记开关、DPI 和视野外扩设置。
-
-这是独立的本地工具，不依赖根目录 `server.py` 或 PostgreSQL；需要联网加载地图。命令行脚本仍可单独运行。当前为单文件出图，不提供多学校批量生成或 ZIP 打包。
-
-详细安装、交付与常见问题见 [PDF 工具使用说明](python-tools/PDF工具使用说明.md)。
