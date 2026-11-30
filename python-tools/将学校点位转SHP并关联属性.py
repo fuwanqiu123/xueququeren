@@ -206,12 +206,12 @@ def merge_middle_point_to_shp(geojson_path, excel_path, output_shp_path):
 
 if __name__ == "__main__":
     #中学
-    #GEOJSON_FILE = r"./data/middle/辅助元素图层_middle_point.geojson"
+    #GEOJSON_FILE = r"./data/中学点/辅助元素图层_middle_point.geojson"
     #EXCEL_FILE = r"./tmp_data/分析教基1003_初中分校一览表_精简版.xlsx"
     #OUTPUT_SHP = r"./output/middle-point-shp/middle_point.shp"
 
     #小学
-    GEOJSON_FILE = r"./data/primary/辅助元素图层_primary_point.geojson"
+    GEOJSON_FILE = r"./data/小学点/辅助元素图层_primary_point.geojson"
     EXCEL_FILE = r"./tmp_data/分析教基1002_小学分校一览表_精简版.xlsx"
     OUTPUT_SHP = r"./output/primary-point-shp/primary_point.shp"
     

@@ -33,16 +33,16 @@ const CONFIG = {
     dataBasePath: 'data',
     
     // 中学学区数据文件夹
-    middleDataPath: 'data/middle',
+    middleDataPath: 'data/中学学区',
     
     // 中学辅助点位文件
-    middleAssistPointFile: 'data/middle/辅助元素图层_middle_point.geojson',
+    middleAssistPointFile: 'data/中学点/辅助元素图层_middle_point.geojson',
     
     // 小学学区数据文件夹
-    primaryDataPath: 'data/primary',
+    primaryDataPath: 'data/小学学区',
     
     // 小学辅助点位文件
-    primaryAssistPointFile: 'data/primary/辅助元素图层_primary_point.geojson',
+    primaryAssistPointFile: 'data/小学点/辅助元素图层_primary_point.geojson',
     
     // 行政区划边界文件
     boundaryFile: 'data/xiangtan_boundary.geojson',

@@ -9,8 +9,8 @@
 ### 一、基础功能
 
 #### 1. 双模式切换
-- **中学学区模式**：加载 `data/middle/` 目录下的中学学区数据（24所学校）
-- **小学学区模式**：加载 `data/primary/` 目录下的小学学区数据（75+所学校）
+- **中学学区模式**：加载 `data/中学学区/` 目录下的中学学区数据（25 个学区文件）
+- **小学学区模式**：加载 `data/小学学区/` 目录下的小学学区数据（75 个学区文件）
 - **一键切换**：顶部栏"切小学/切中学"按钮快速切换
 - **URL直达**：支持通过 `?mode=middle` 或 `?mode=primary` 参数直接打开指定模式
 
@@ -139,12 +139,10 @@ const CONFIG = {
 ```
 data/
 ├── xiangtan_boundary.geojson     # 湘潭市行政区划边界
-├── middle/                       # 中学学区数据
-│   ├── index.json               # 文件索引
-│   └── *.geojson                # 学校数据文件
-└── primary/                      # 小学学区数据
-    ├── index.json               # 文件索引
-    └── *.geojson                # 学校数据文件
+├── 中学点/                       # 中学学校点位
+├── 中学学区/                     # index.json 和学校学区文件
+├── 小学点/                       # 小学学校点位
+└── 小学学区/                     # index.json 和学校学区文件
 ```
 
 #### 数据格式规范
@@ -219,12 +217,10 @@ school-district-map/
 ├── DATA_GUIDE.md       # 数据准备指南
 └── data/               # 数据文件夹
     ├── xiangtan_boundary.geojson
-    ├── middle/
-    │   ├── index.json
-    │   └── *.geojson
-    └── primary/
-        ├── index.json
-        └── *.json
+    ├── 中学点/
+    ├── 中学学区/                # index.json 和学区文件
+    ├── 小学点/
+    └── 小学学区/                # index.json 和学区文件
 ```
 
 ---
