@@ -1,1 +1,17 @@
-{"name":"xiangtan-education-map","version":"1.0.0","type":"module","scripts":{"dev":"vite --host 0.0.0.0","build":"vite build"},"dependencies":{"ol":"^10.6.1","vite":"^6.0.0"}}
+{
+  "name": "xiangtan-education-map",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "build:deploy": "vite build --base=/新版教育一张图/ && node scripts/package-deploy.js"
+  },
+  "dependencies": {
+    "ol": "^10.6.1",
+    "vite": "^6.0.0"
+  },
+  "devDependencies": {
+    "fflate": "^0.8.3"
+  }
+}

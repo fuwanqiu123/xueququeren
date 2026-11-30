@@ -26,9 +26,30 @@ const CONFIG = {
         '20d9014ee072f032fc7d7fee8da01e21'
     ],
     
-    // internet: 天地图；production: 政务网 WMS。
+    // internet: 天地图；production: 政务网底图。
     baseMap: {
         mode: 'internet',
+        service: 'wmts', // 政务网底图类型：wmts 或 wms
+        clipToBoundary: true, // 湘潭一张图在市域外显示蓝色背景；false 取消裁切
+        wmts: {
+            url: 'http://10.129.186.100:18080/hgis/wmts', // WMTS 服务地址（浏览器必须能访问）
+            layer: 'ktw:XTS_SLT', // 现场提供的 GetTile 图层名称
+            method: 'direct',     // direct：使用下方现场矩阵；capabilities：读取服务能力文档
+            matrixSet: 'TDT_1d4c3920',
+            style: '',           // 不填时不发送样式参数
+            format: 'image/png',
+            // 根据现场 WMTS 能力文档 TDT_1d4c3920 提取；坐标按经度、纬度排列。
+            directGrid: {
+                projection: 'EPSG:4490',
+                tileSize: 256,
+                initialResolution: 1.40625, // 0 级，单位：度/像素；每级缩小一半
+                maxZoom: 21,
+                origin0: [-180, 270],
+                origin: [-180, 90]
+            },
+            tileUrl: '',         // 可选：覆盖 GetTile 地址；留空使用 url
+            image: null          // 可选 WMTS 影像，格式同本配置
+        },
         wms: {
             url: '',              // WMS 服务地址，例如 http://内网地址/hgis/ows
             layers: '',           // 底图图层名，现场填写，例如 workspace:basemap

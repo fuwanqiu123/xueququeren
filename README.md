@@ -328,6 +328,7 @@ python python-tools/单学区文件转PDF.py "输入.geojson" "输出.pdf" --buf
 ```js
 baseMap: {
   mode: 'production',
+  service: 'wms',
   wms: {
     url: 'http://现场WMS地址/hgis/ows',
     layers: '工作空间:实际底图图层',
@@ -346,3 +347,15 @@ baseMap: {
 - 浏览器需能访问 WMS。跨域服务需允许 CORS；HTTPS 页面需使用 HTTPS WMS 或同源代理。
 - 示例 `ktw:primary_4490` 是小学学区专题图层，只用于联调，不是完整基础底图。
 - 湘潭一张图的 IIS 发布包包含 `dist/config.js`；修改根目录配置后重新构建，或修改现场发布目录中的配置。PDF 底图生成使用独立服务端流程，不受此开关控制。
+
+## 政务网 WMTS 底图
+
+在根目录 `config.js` 的 `baseMap` 中设置 `mode: 'production'` 和 `service: 'wmts'`，填写 `wmts.url` 与 `wmts.layer`。现场已提供的示例是 `http://10.129.186.100:18080/hgis/wmts` 和 `ktw:XTS_SLT`；部署包默认仍为互联网模式，现场须改为 `production`。
+
+程序向该地址请求 WMTS 1.0.0 GetCapabilities，按返回的图层与瓦片矩阵生成请求。`matrixSet` 留空会选该图层声明的第一个矩阵集；当服务提供多个矩阵集时，建议按照现场能力文档填写准确的 Identifier。`style`、`format` 留空使用服务的默认值；能力文档中瓦片地址不可访问时，可对 KVP 服务填写 `tileUrl`。可选影像在 `wmts.image` 中按同样字段配置。WMS 仍可通过 `service: 'wms'` 使用。
+
+浏览器必须能访问 GetCapabilities 和瓦片地址；跨域时服务需要支持 CORS，HTTPS 页面需要 HTTPS 服务或同源代理。服务支持的坐标系及 EPSG:4490 与 WGS84 近似转换精度须现场核验。旧部署的 `config.js` 需合并新增 `service`、`wmts` 字段；部署包中的配置是副本，更新前请备份现场配置。
+
+湘潭一张图统一部署包生成方式见 `湘潭一张图/README.md` 的“统一生成部署文件”章节；`dist/` 与生成的 ZIP 不是两套独立代码。
+
+湘潭现场 WMTS 直接加载参数和部署说明见 `湘潭一张图/README.md` 的“湘潭现场 WMTS 直接加载”。

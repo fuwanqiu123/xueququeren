@@ -1,4 +1,4 @@
-import GeoJSON from 'ol/format/GeoJSON.js'; import Map from 'ol/Map.js'; import View from 'ol/View.js'; import TileLayer from 'ol/layer/Tile.js'; import VectorLayer from 'ol/layer/Vector.js'; import VectorSource from 'ol/source/Vector.js'; import XYZ from 'ol/source/XYZ.js'; import TileWMS from 'ol/source/TileWMS.js'; import Projection from 'ol/proj/Projection.js'; import Feature from 'ol/Feature.js'; import Polygon from 'ol/geom/Polygon.js'; import Point from 'ol/geom/Point.js'; import {fromLonLat,toLonLat,addProjection,addEquivalentProjections,addCoordinateTransforms,get as getProjection} from 'ol/proj.js'; import {Fill,Stroke,Style,Text,Icon} from 'ol/style.js'; import {defaults as defaultControls,ScaleLine} from 'ol/control.js';
+import {getRenderPixel} from 'ol/render.js'; import {apply as applyTransform} from 'ol/transform.js'; import GeoJSON from 'ol/format/GeoJSON.js'; import Map from 'ol/Map.js'; import View from 'ol/View.js'; import TileLayer from 'ol/layer/Tile.js'; import VectorLayer from 'ol/layer/Vector.js'; import VectorSource from 'ol/source/Vector.js'; import XYZ from 'ol/source/XYZ.js'; import TileWMS from 'ol/source/TileWMS.js'; import WMTS, {optionsFromCapabilities} from 'ol/source/WMTS.js'; import WMTSTileGrid from 'ol/tilegrid/WMTS.js'; import WMTSCapabilities from 'ol/format/WMTSCapabilities.js'; import Projection from 'ol/proj/Projection.js'; import Feature from 'ol/Feature.js'; import Polygon from 'ol/geom/Polygon.js'; import Point from 'ol/geom/Point.js'; import {fromLonLat,toLonLat,addProjection,addEquivalentProjections,addCoordinateTransforms,get as getProjection} from 'ol/proj.js'; import {Fill,Stroke,Style,Text,Icon} from 'ol/style.js'; import {defaults as defaultControls,ScaleLine} from 'ol/control.js';
 const types=['小学','初中','高中','大学'];
 const schools=[];
 // 支持同名 PNG、JPG、JPEG；优先使用 PNG，缺失或文件无效时依次尝试 JPG、JPEG。
@@ -70,10 +70,47 @@ let failures=0,loaded=0;
 function watchSource(source,label){source.on('tileloaderror',()=>{failures++;if(failures>3&&!loaded){status.hidden=false;status.textContent=label+'加载失败，请检查服务地址、网络、坐标系和跨域配置。'}});source.on('tileloadend',()=>{loaded++;status.hidden=true});return source}
 function tile(layer){return new TileLayer({source:watchSource(new XYZ({url:`https://t{0-7}.tianditu.gov.cn/${layer}/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${layer.split('_')[0]}&STYLE=default&TILEMATRIXSET=w&FORMAT=tiles&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&tk=${key}`,crossOrigin:'anonymous',maxZoom:18}),'天地图')})}
 function wmsLayer(options){if(!options?.url||!options?.layers)return new TileLayer({visible:false});const projection=options.projection||'EPSG:4490';if(!getProjection(projection)){status.textContent='不支持的 WMS 坐标系：'+projection;return new TileLayer({visible:false})}const source=new TileWMS({url:options.url,projection,params:{LAYERS:options.layers,STYLES:options.styles||'',VERSION:options.version||'1.1.1',FORMAT:options.format||'image/png',TRANSPARENT:false},crossOrigin:'anonymous'});return new TileLayer({source:watchSource(source,'政务网 WMS 底图')})}
+async function configureWmts(layer,options){
+ if(!options?.url||!options?.layer)throw new Error('请在 config.js 中填写 WMTS 服务地址和图层名');
+ if(options.method==='direct'){
+  const g=options.directGrid;if(!options.matrixSet||!g||!getProjection(g.projection)||!Number.isInteger(g.maxZoom)||g.maxZoom<1||g.maxZoom>30||!g.tileSize||!g.initialResolution||!Array.isArray(g.origin0)||!Array.isArray(g.origin))throw new Error('请检查 WMTS 直接加载的矩阵集和网格配置');
+  const levels=Array.from({length:g.maxZoom+1},(_,z)=>z),grid=new WMTSTileGrid({origins:levels.map(z=>z===0?g.origin0:g.origin),resolutions:levels.map(z=>g.initialResolution/2**z),matrixIds:levels.map(String),sizes:levels.map(z=>z===0?[1,1]:[2**z,2**(z-1)]),tileSize:g.tileSize});
+  const source=new WMTS({url:options.tileUrl||options.url,layer:options.layer,matrixSet:options.matrixSet,format:options.format||'image/png',style:options.style||'',projection:g.projection,tileGrid:grid,requestEncoding:'KVP',crossOrigin:'anonymous'});
+  source.setTileUrlFunction(coord=>{if(!coord)return undefined;const url=new URL(options.tileUrl||options.url,document.baseURI);for(const k of [...url.searchParams.keys()])if(['service','request','version','format','tilecol','tilerow','tilematrixset','matrixset','tilematrix','layer','layers','style'].includes(k.toLowerCase()))url.searchParams.delete(k);Object.entries({SERVICE:'WMTS',version:'1.0.0',REQUEST:'GetTile',FORMAT:options.format||'image/png',TILECOL:coord[1],TILEROW:coord[2],tilematrixset:options.matrixSet,MATRIXSET:options.matrixSet,TILEMATRIX:coord[0],LAYER:options.layer,layers:options.layer}).forEach(([k,v])=>url.searchParams.set(k,String(v)));if(options.style)url.searchParams.set('STYLE',options.style);return url.href});
+  layer.setSource(watchSource(source,'政务网 WMTS 底图'));return;
+ }
+ const url=new URL(options.url,document.baseURI);url.searchParams.set('SERVICE','WMTS');url.searchParams.set('REQUEST','GetCapabilities');url.searchParams.set('VERSION','1.0.0');
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);let response;try{response=await fetch(url,{signal:controller.signal})}catch(e){throw new Error(e.name==='AbortError'?'WMTS 能力文档请求超时，请检查网络和服务地址':'无法访问 WMTS 能力文档，请检查网络和跨域配置')}finally{clearTimeout(timer)}if(!response.ok)throw new Error(`WMTS GetCapabilities 返回 HTTP ${response.status}`);
+ const capabilities=new WMTSCapabilities().read(await response.text());
+ const layerInfo=capabilities?.Contents?.Layer?.find(x=>x.Identifier===options.layer);if(!layerInfo)throw new Error(`WMTS 服务中未找到图层 ${options.layer}`);
+ if(options.matrixSet&&!layerInfo.TileMatrixSetLink?.some(x=>x.TileMatrixSet===options.matrixSet))throw new Error(`图层未关联瓦片矩阵集 ${options.matrixSet}`);
+ const selection={layer:options.layer};if(options.matrixSet)selection.matrixSet=options.matrixSet;if(options.format)selection.format=options.format;
+ if(options.style){const style=layerInfo.Style?.find(x=>x.Identifier===options.style||x.Title===options.style);if(!style)throw new Error(`未找到 WMTS 样式 ${options.style}`);selection.style=style.Title}
+ const settings=optionsFromCapabilities(capabilities,selection);if(!settings)throw new Error('无法读取 WMTS 矩阵集或坐标系，请检查服务能力文档');
+ if(options.tileUrl){if(settings.requestEncoding!=='KVP')throw new Error('tileUrl 仅支持 KVP 瓦片地址');settings.urls=[options.tileUrl];delete settings.url}
+ settings.crossOrigin='anonymous';layer.setSource(watchSource(new WMTS(settings),'政务网 WMTS 底图'));
+}
 let vectorBase,vectorLabels,imageBase,imageLabels;
-if(production){const wms=baseConfig.wms||{};vectorBase=wmsLayer(wms);vectorLabels=new TileLayer({visible:false});imageBase=wmsLayer(wms.image);imageBase.setVisible(false);imageLabels=new TileLayer({visible:false});if(!wms.url||!wms.layers)status.textContent='请在 config.js 中填写政务网 WMS 底图地址和图层名。';else if(getProjection(wms.projection||'EPSG:4490'))status.textContent='正在加载政务网 WMS 底图…';if(!wms.image?.url||!wms.image?.layers)document.querySelector('[data-base="img"]').hidden=true}
+if(production){const service=baseConfig.service||'wms',options=baseConfig[service]||{};vectorLabels=new TileLayer({visible:false});imageLabels=new TileLayer({visible:false});
+ if(service==='wmts'){vectorBase=new TileLayer();imageBase=new TileLayer({visible:false});status.textContent='正在连接政务网 WMTS 服务…';configureWmts(vectorBase,options).catch(e=>{console.error('WMTS 加载失败',e);status.hidden=false;status.textContent='政务网 WMTS 底图加载失败：'+e.message});if(options.image?.url&&options.image?.layer)configureWmts(imageBase,options.image).catch(e=>console.error('WMTS 影像加载失败',e));else document.querySelector('[data-base="img"]').hidden=true}
+ else if(service==='wms'){vectorBase=wmsLayer(options);imageBase=wmsLayer(options.image);imageBase.setVisible(false);if(!options.url||!options.layers)status.textContent='请在 config.js 中填写政务网 WMS 底图地址和图层名。';else if(getProjection(options.projection||'EPSG:4490'))status.textContent='正在加载政务网 WMS 底图…';if(!options.image?.url||!options.image?.layers)document.querySelector('[data-base="img"]').hidden=true}
+ else {vectorBase=new TileLayer({visible:false});imageBase=new TileLayer({visible:false});status.textContent='不支持的政务网底图类型：'+service;document.querySelector('[data-base="img"]').hidden=true}}
+
 else {vectorBase=tile('vec_w');vectorLabels=tile('cva_w');imageBase=tile('img_w');imageLabels=tile('cia_w');imageBase.setVisible(false);imageLabels.setVisible(false)}
 const map=new Map({target:'map',layers:[vectorBase,vectorLabels,imageBase,imageLabels,districtsLayer,zonesLayer,schoolsLayer],view:new View({center:fromLonLat([112.43,27.73]),zoom:9}),controls:defaultControls({zoom:false,rotate:false,attribution:false}).extend([new ScaleLine()])});
+// 政务网底图在市域外裁切，露出地图容器的透明蓝色背景。
+function clipBasemapToCity(layer){
+ layer.on('prerender',event=>{
+  const ctx=event.context, transform=event.frameState?.coordinateToPixelTransform;
+  if(!ctx||!transform)return;
+  ctx.save();ctx.beginPath();
+  const trace=ring=>{ring.forEach((coordinate,i)=>{const pixel=getRenderPixel(event,applyTransform(transform,coordinate.slice(0,2)));if(i===0)ctx.moveTo(pixel[0],pixel[1]);else ctx.lineTo(pixel[0],pixel[1])});ctx.closePath()};
+  boundaryFeatures.forEach(feature=>{const geometry=feature.getGeometry(),type=geometry.getType(),coords=geometry.getCoordinates();if(type==='Polygon')coords.forEach(trace);else if(type==='MultiPolygon')coords.forEach(polygon=>polygon.forEach(trace))});
+  ctx.clip('evenodd');
+ });
+ layer.on('postrender',event=>{if(event.context&&event.frameState?.coordinateToPixelTransform)event.context.restore()});
+}
+if(production&&baseConfig.clipToBoundary!==false){clipBasemapToCity(vectorBase);clipBasemapToCity(imageBase)}
 document.querySelectorAll('[data-base]').forEach(button=>button.onclick=()=>{let image=button.dataset.base==='img';vectorBase.setVisible(!image);vectorLabels.setVisible(!image&&!production);imageBase.setVisible(image);imageLabels.setVisible(image&&!production);document.querySelectorAll('[data-base]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button))});});
 const full=()=>{selected=null;zoneSelected=null;map.getView().fit(districtSource.getExtent(),{padding:[65,300,60,70],duration:600});refresh()};
 function selectDistrict(name){selected=name;zoneSelected=null;let f=districtSource.getFeatures().find(x=>x.get('name')===name);map.getView().fit(f.getGeometry().getExtent(),{padding:[90,330,100,250],duration:600,maxZoom:12});refresh()}

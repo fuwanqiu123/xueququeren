@@ -311,18 +311,53 @@ function createGovernmentWms(options) {
     return source;
 }
 
+async function configureGovernmentWmts(layer, options) {
+    if (!options?.url || !options?.layer) throw new Error('请在 config.js 中填写 WMTS 服务地址和图层名');
+    if (options.method === 'direct') {
+        const g = options.directGrid;
+        if (!options.matrixSet || !g || !ol.proj.get(g.projection) || !Number.isInteger(g.maxZoom) || g.maxZoom < 1 || g.maxZoom > 30 || !g.tileSize || !g.initialResolution || !Array.isArray(g.origin0) || !Array.isArray(g.origin)) throw new Error('请检查 WMTS 直接加载的矩阵集和网格配置');
+        const levels = Array.from({length:g.maxZoom+1}, (_,z) => z);
+        const grid = new ol.tilegrid.WMTS({origins:levels.map(z=>z===0?g.origin0:g.origin), resolutions:levels.map(z=>g.initialResolution/2**z), matrixIds:levels.map(String), sizes:levels.map(z=>z===0?[1,1]:[2**z,2**(z-1)]), tileSize:g.tileSize});
+        const source = new ol.source.WMTS({url:options.tileUrl||options.url, layer:options.layer, matrixSet:options.matrixSet, format:options.format||'image/png', style:options.style||'', projection:g.projection, tileGrid:grid, requestEncoding:'KVP', crossOrigin:'anonymous'});
+        source.setTileUrlFunction(coord => { if(!coord) return undefined; const url=new URL(options.tileUrl||options.url, document.baseURI); for(const k of [...url.searchParams.keys()]) if(['service','request','version','format','tilecol','tilerow','tilematrixset','matrixset','tilematrix','layer','layers','style'].includes(k.toLowerCase())) url.searchParams.delete(k); Object.entries({SERVICE:'WMTS',version:'1.0.0',REQUEST:'GetTile',FORMAT:options.format||'image/png',TILECOL:coord[1],TILEROW:coord[2],tilematrixset:options.matrixSet,MATRIXSET:options.matrixSet,TILEMATRIX:coord[0],LAYER:options.layer,layers:options.layer}).forEach(([k,v])=>url.searchParams.set(k,String(v))); if(options.style) url.searchParams.set('STYLE',options.style); return url.href; });
+        let errors=0; source.on('tileloaderror',()=>{if(++errors===4)showToast('政务网 WMTS 瓦片加载失败，请检查服务地址和跨域配置');}); layer.setSource(source); return;
+    }
+    const url = new URL(options.url, document.baseURI);
+    url.searchParams.set('SERVICE', 'WMTS'); url.searchParams.set('REQUEST', 'GetCapabilities'); url.searchParams.set('VERSION', '1.0.0');
+    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 15000); let response;
+    try { response = await fetch(url, {signal: controller.signal}); } catch (e) { throw new Error(e.name === 'AbortError' ? 'WMTS 能力文档请求超时，请检查网络和服务地址' : '无法访问 WMTS 能力文档，请检查网络和跨域配置'); } finally { clearTimeout(timer); }
+    if (!response.ok) throw new Error(`WMTS GetCapabilities 返回 HTTP ${response.status}`);
+    const capabilities = new ol.format.WMTSCapabilities().read(await response.text());
+    const layerInfo = capabilities?.Contents?.Layer?.find(x => x.Identifier === options.layer);
+    if (!layerInfo) throw new Error(`WMTS 服务中未找到图层 ${options.layer}`);
+    if (options.matrixSet && !layerInfo.TileMatrixSetLink?.some(x => x.TileMatrixSet === options.matrixSet)) throw new Error(`图层未关联瓦片矩阵集 ${options.matrixSet}`);
+    const selection = {layer: options.layer};
+    if (options.matrixSet) selection.matrixSet = options.matrixSet;
+    if (options.format) selection.format = options.format;
+    if (options.style) { const style = layerInfo.Style?.find(x => x.Identifier === options.style || x.Title === options.style); if (!style) throw new Error(`未找到 WMTS 样式 ${options.style}`); selection.style = style.Title; }
+    const settings = ol.source.WMTS.optionsFromCapabilities(capabilities, selection);
+    if (!settings) throw new Error('无法读取 WMTS 矩阵集或坐标系，请检查服务能力文档');
+    if (options.tileUrl) { if (settings.requestEncoding !== 'KVP') throw new Error('tileUrl 仅支持 KVP 瓦片地址'); settings.urls = [options.tileUrl]; delete settings.url; }
+    settings.crossOrigin = 'anonymous';
+    const source = new ol.source.WMTS(settings); let errors = 0;
+    source.on('tileloaderror', () => { if (++errors === 4) showToast('政务网 WMTS 瓦片加载失败，请检查服务和跨域配置'); });
+    layer.setSource(source);
+}
+
 /**
  * 初始化地图
  */
 function initMap() {
     registerCgcs2000();
     const production = CONFIG.baseMap?.mode === 'production';
-    const wms = CONFIG.baseMap?.wms || {};
-    if (production && (!wms.url || !wms.layers)) showToast('请在 config.js 配置政务网 WMS 地址和图层名');
-    if (production && (!wms.image?.url || !wms.image?.layers)) document.getElementById('btn-img').style.display = 'none';
+    const service = CONFIG.baseMap?.service || 'wms';
+    const wmts = service === 'wmts';
+    const wms = CONFIG.baseMap?.[service] || {};
+    if (production && !wmts && (!wms.url || !wms.layers)) showToast('请在 config.js 配置政务网 WMS 地址和图层名');
+    if (production && (!wms.image?.url || !(wmts ? wms.image?.layer : wms.image?.layers))) document.getElementById('btn-img').style.display = 'none';
     // 创建矢量底图图层 (天地图矢量)
     AppState.baseLayers.vec = new ol.layer.Tile({
-        source: production ? createGovernmentWms(wms) : createTiandituSource('vec'),
+        source: production ? (wmts ? null : createGovernmentWms(wms)) : createTiandituSource('vec'),
         visible: true
     });
     
@@ -334,7 +369,7 @@ function initMap() {
     
     // 创建影像底图图层
     AppState.baseLayers.img = new ol.layer.Tile({
-        source: production ? createGovernmentWms(wms.image) : createTiandituSource('img'),
+        source: production ? (wmts ? null : createGovernmentWms(wms.image)) : createTiandituSource('img'),
         visible: false
     });
     
@@ -344,6 +379,11 @@ function initMap() {
         visible: false
     });
     
+    if (production && wmts) {
+        configureGovernmentWmts(AppState.baseLayers.vec, wms).catch(e => { console.error('WMTS 加载失败', e); showToast('政务网 WMTS 底图加载失败：' + e.message); });
+        if (wms.image?.url && wms.image?.layer) configureGovernmentWmts(AppState.baseLayers.img, wms.image).catch(e => console.error('WMTS 影像加载失败', e));
+    }
+
     // 创建行政区划源
     AppState.boundarySource = new ol.source.Vector();
     
