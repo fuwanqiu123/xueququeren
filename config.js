@@ -26,6 +26,20 @@ const CONFIG = {
         '20d9014ee072f032fc7d7fee8da01e21'
     ],
     
+    // internet: 天地图；production: 政务网 WMS。
+    baseMap: {
+        mode: 'internet',
+        wms: {
+            url: '',              // WMS 服务地址，例如 http://内网地址/hgis/ows
+            layers: '',           // 底图图层名，现场填写，例如 workspace:basemap
+            styles: '',           // 样式名，可留空
+            version: '1.1.1',
+            projection: 'EPSG:4490', // 支持 EPSG:4490、EPSG:4326、EPSG:3857
+            format: 'image/png',
+            image: null           // 可选影像底图：{ url, layers, styles, version, projection, format }
+        }
+    },
+
     // ============================================
     // 数据路径配置
     // ============================================
@@ -214,3 +228,6 @@ const TiandituKeyManager = {
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = { CONFIG, TiandituKeyManager };
 }
+
+// 所有前端页面共用此配置。
+if (typeof window !== 'undefined') window.MAP_CONFIG = CONFIG;

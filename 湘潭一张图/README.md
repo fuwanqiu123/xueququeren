@@ -1,14 +1,56 @@
 # 湘潭教育一张图
 
-本项目为纯前端演示，使用 OpenLayers 及天地图 WMTS。区县边界、学区范围、所有学校名称、坐标、数量及示意图均为模拟数据；26 条市直档案结构为演示，不代表真实市直学校。学校真实照片、档案、学区、行政边界和数据库均待接入。
+本项目为前端地图，使用 OpenLayers 和天地图 WMTS。学校点位及小学、初中学区从工程根目录 data 加载；学校图片为示意，学校简介与办学特色尚待完善。区县归属按几何位置计算，数据准确性及适用范围需核验。
 
-## 启动
-安装 Node.js 和 npm 后，运行 `npm install`，将 `.env.example` 复制为 `.env.local`，填写 `VITE_TIANDITU_KEY`，运行 `npm run dev`。生产构建：`npm run build`。浏览器可读取前端密钥，建议在天地图配置域名白名单。地图依赖网络及天地图服务。
+## 启动与配置
 
-本机也可使用 Python 3 运行 `python serve.py`，访问 http://127.0.0.1:5173/；此方式依赖联网加载 OpenLayers。
+天地图浏览器端密钥统一在工程根目录的 `config.js` 中配置 `TIANDITU_KEYS`。本页面使用列表中的第一个密钥，主学区地图及 POI 工具共用同一列表。旧 `.env.local` 不再参与密钥读取。
 
-区县边界来源：阿里云 DataV.GeoAtlas，下载自 https://geo.datav.aliyun.com/areas_v3/bound/430300_full.json。数据适用于可视化参考，精度、时效与坐标基准未经官方核验，不用于权属或行政管理认定。学校名称、点位、数量、学区和简介仍为模拟；上传的两张图片仅用于界面展示，不代表与各模拟学校存在真实关联。
+本机运行：在本目录执行 `python3 serve.py`，访问 http://127.0.0.1:5173/；脚本从工程根目录读取配置及学校数据。地图需要联网。
+
+Vite 开发与构建：安装 Node.js/npm 后执行 `npm install`，开发运行 `npm run dev`，生产构建运行 `npm run build`。构建产物会包含地图配置及所需学校数据。构建后若修改根目录配置或数据，需重新构建并部署。
+
+浏览器端密钥可被访问者读取，建议在天地图配置域名白名单。PDF 出图使用服务端密钥，由独立 PDF 工具管理，不应放入公开的浏览器配置。
+
+区县边界来源：阿里云 DataV.GeoAtlas，下载自 https://geo.datav.aliyun.com/areas_v3/bound/430300_full.json。数据适用于可视化参考，精度、时效与坐标基准未经官方核验，不用于权属或行政管理认定。学校点位和学区取自工程根目录 data，图片仅用于界面展示，不代表学校实景。
 
 单图模式校门图片：wang binghua / Unsplash，来源 https://unsplash.com/photos/entrance-to-a-school-with-golden-gates-and-lanterns-LXer5aTSkWk ，仅作原型展示，并非东江翡翠小学实景。
 
 图片替换：assets/school-gate-wide 和 assets/school-aerial 支持 .png、.jpg、.jpeg，优先级为 PNG、JPG、JPEG；建议每种图片只保留一个对应扩展名。替换后刷新页面。IIS 部署包需同步替换文件。
+
+图层数据：本地 Python 服务与 Vite 开发服务从工程根目录 `data` 的学校点位和学区目录读取数据；Vite 构建时将这些目录复制到 `dist/project-data`。更新源数据后需重新构建并部署。
+
+## Windows Server IIS 部署
+
+1. 在本目录运行 `npm ci` 和 `npm run build`，将生成的 `dist` 目录内全部文件复制到 IIS 站点物理目录。`dist/web.config` 配置了 GeoJSON MIME 类型。
+2. IIS 启用静态内容和默认文档，确保 `index.html` 可访问，配置目录读取权限和站点绑定。互联网模式浏览器需要能访问天地图；政务网模式需要能访问现场 WMS。OpenLayers 已放入本地发布文件。
+3. 默认构建用于站点根路径。若发布在子路径（例如 `/xiangtan/`），执行 `npm run build -- --base=/xiangtan/`，然后在对应 IIS 应用路径下部署并验证。
+4. 更新根目录 `config.js`、学校数据或本项目图片后重新构建并部署。构建产物中的 `config.js` 可见于浏览器，天地图密钥需要按域名配置限制。
+
+此发布包只包含湘潭一张图静态页面；工程中的 PDF 生成等 Python 服务需另外部署。
+
+## 底图模式与政务网 WMS
+
+编辑工程根目录 `config.js` 中的 `baseMap`：默认 `mode: 'internet'` 使用天地图；政务网环境改为 `mode: 'production'`，在 `wms` 中填写现场底图服务地址、图层名和样式：
+
+```js
+baseMap: {
+  mode: 'production',
+  wms: {
+    url: 'http://现场WMS地址/hgis/ows',
+    layers: '工作空间:实际底图图层',
+    styles: '',
+    version: '1.1.1',
+    projection: 'EPSG:4490',
+    format: 'image/png',
+    image: null
+  }
+}
+```
+
+- `url` 填服务地址及必要的鉴权参数，不要包含 `REQUEST`、`BBOX`、`WIDTH`、`HEIGHT`、`SRS` 等地图请求参数；地图会自动计算。`layers` 和 `styles` 填现场实际值。
+- 若有独立影像底图，将 `image` 改为包含 `url`、`layers`、`styles`、`version`、`projection`、`format` 的对象；未配置时隐藏影像切换。
+- 支持 EPSG:4490、EPSG:4326、EPSG:3857。EPSG:4490 使用与 WGS84 无偏移的近似转换；高精度定位需按现场测绘要求核验。
+- 浏览器需能访问 WMS。跨域服务需允许 CORS；HTTPS 页面需使用 HTTPS WMS 或同源代理。
+- 示例 `ktw:primary_4490` 是小学学区专题图层，只用于联调，不是完整基础底图。
+- 湘潭一张图的 IIS 发布包包含 `dist/config.js`；修改根目录配置后重新构建，或修改现场发布目录中的配置。PDF 底图生成使用独立服务端流程，不受此开关控制。

@@ -115,7 +115,7 @@
 
 ### 1. 配置天地图密钥
 
-编辑 `config.js` 文件，已内置9个备用密钥，如需更换：
+浏览器端天地图密钥统一在工程根目录的 `config.js` 中配置；主地图、湘潭一张图和 POI 工具共用该配置。PDF 出图工具使用独立的服务端密钥。需要更换时：
 
 ```javascript
 const CONFIG = {
@@ -316,3 +316,33 @@ MIT License
 ```bash
 python python-tools/单学区文件转PDF.py "输入.geojson" "输出.pdf" --buffer 1200 --dpi 300 --base-map vec
 ```
+
+### 湘潭教育一张图
+
+`湘潭一张图/` 是独立地图页面，启动及构建方法见其 README。它与主地图共用根目录 `config.js` 中的浏览器端天地图密钥，并读取根目录 `data/` 中的学校数据。`湘潭一张图/serve.py` 是本机预览服务；`pdf_web_server.py` 是提供 PDF 生成功能的独立后端，部署时用途不同。
+
+## 底图模式与政务网 WMS
+
+编辑工程根目录 `config.js` 中的 `baseMap`：默认 `mode: 'internet'` 使用天地图；政务网环境改为 `mode: 'production'`，在 `wms` 中填写现场底图服务地址、图层名和样式：
+
+```js
+baseMap: {
+  mode: 'production',
+  wms: {
+    url: 'http://现场WMS地址/hgis/ows',
+    layers: '工作空间:实际底图图层',
+    styles: '',
+    version: '1.1.1',
+    projection: 'EPSG:4490',
+    format: 'image/png',
+    image: null
+  }
+}
+```
+
+- `url` 填服务地址及必要的鉴权参数，不要包含 `REQUEST`、`BBOX`、`WIDTH`、`HEIGHT`、`SRS` 等地图请求参数；地图会自动计算。`layers` 和 `styles` 填现场实际值。
+- 若有独立影像底图，将 `image` 改为包含 `url`、`layers`、`styles`、`version`、`projection`、`format` 的对象；未配置时隐藏影像切换。
+- 支持 EPSG:4490、EPSG:4326、EPSG:3857。EPSG:4490 使用与 WGS84 无偏移的近似转换；高精度定位需按现场测绘要求核验。
+- 浏览器需能访问 WMS。跨域服务需允许 CORS；HTTPS 页面需使用 HTTPS WMS 或同源代理。
+- 示例 `ktw:primary_4490` 是小学学区专题图层，只用于联调，不是完整基础底图。
+- 湘潭一张图的 IIS 发布包包含 `dist/config.js`；修改根目录配置后重新构建，或修改现场发布目录中的配置。PDF 底图生成使用独立服务端流程，不受此开关控制。

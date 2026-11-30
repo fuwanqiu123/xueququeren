@@ -22,18 +22,16 @@ OUTPUT_DIR = os.path.join(BASE_DIR, "tmp_data")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 # 天地图浏览器端 Key（来自 config.js）
-KEYS = [
-    '8a0f9bb6aa0f510af5a5885159e077e6',
-    'f14e4bb40aa997803b046bcfbbd7aaa4',
-    '8fd8de7a161f3164a6da3f6615ecb386',
-    'a7097827e4299ac41d3d50b45da1c193',
-    'f0c0b3fbe98a7dcc92661e345f17e8ff',
-    'e495b48f1c8eb41d17dd7f8a5bd47c18',
-    '98ef794563cdf1d71e1411fd28091b0b',
-    '4c2d0fc4e36cfd9d255aa3ca61567c7b',
-    '1b9f5b539a57891fa8419423adf9e010',
-    '20d9014ee072f032fc7d7fee8da01e21'
-]
+# 复用工程地图配置，避免单独维护一份浏览器端密钥。
+import re
+from pathlib import Path
+config_text = (Path(BASE_DIR) / 'config.js').read_text(encoding='utf-8')
+match = re.search(r'TIANDITU_KEYS\s*:\s*\[([^\]]*)\]', config_text, re.S)
+if not match:
+    raise ValueError('config.js 中未找到 TIANDITU_KEYS')
+KEYS = re.findall(r"['\"]([^'\"]+)['\"]", match.group(1))
+if not KEYS:
+    raise ValueError('config.js 的 TIANDITU_KEYS 为空')
 
 HEADERS = {
     'User-Agent': (

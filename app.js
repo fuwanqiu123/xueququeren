@@ -294,31 +294,53 @@ function createTiandituSource(layerType) {
     return source;
 }
 
+// CGCS2000 与 WGS84 按无偏移近似处理，现场需核验坐标精度。
+function registerCgcs2000() {
+    if (ol.proj.get('EPSG:4490')) return;
+    const projection = new ol.proj.Projection({code:'EPSG:4490', units:'degrees', axisOrientation:'neu', extent:[-180,-90,180,90], worldExtent:[-180,-90,180,90]});
+    ol.proj.addProjection(projection);
+    ol.proj.addEquivalentProjections([projection, ol.proj.get('EPSG:4326')]);
+    ol.proj.addCoordinateTransforms(projection, ol.proj.get('EPSG:3857'), coordinate => ol.proj.fromLonLat(coordinate), coordinate => ol.proj.toLonLat(coordinate));
+}
+function createGovernmentWms(options) {
+    if (!options || !options.url || !options.layers) return null;
+    const projection = options.projection || 'EPSG:4490';
+    if (!ol.proj.get(projection)) { showToast('不支持的 WMS 坐标系：' + projection); return null; }
+    const source = new ol.source.TileWMS({url:options.url, projection, params:{LAYERS:options.layers, STYLES:options.styles || '', VERSION:options.version || '1.1.1', FORMAT:options.format || 'image/png', TRANSPARENT:false}, crossOrigin:'anonymous'});
+    let errors=0; source.on('tileloaderror',()=>{if(++errors===4) showToast('政务网 WMS 底图加载失败，请检查服务和跨域配置');});
+    return source;
+}
+
 /**
  * 初始化地图
  */
 function initMap() {
+    registerCgcs2000();
+    const production = CONFIG.baseMap?.mode === 'production';
+    const wms = CONFIG.baseMap?.wms || {};
+    if (production && (!wms.url || !wms.layers)) showToast('请在 config.js 配置政务网 WMS 地址和图层名');
+    if (production && (!wms.image?.url || !wms.image?.layers)) document.getElementById('btn-img').style.display = 'none';
     // 创建矢量底图图层 (天地图矢量)
     AppState.baseLayers.vec = new ol.layer.Tile({
-        source: createTiandituSource('vec'),
+        source: production ? createGovernmentWms(wms) : createTiandituSource('vec'),
         visible: true
     });
     
     // 创建矢量注记图层
     AppState.baseLayers.vecLabel = new ol.layer.Tile({
-        source: createTiandituSource('cva'),
+        source: production ? null : createTiandituSource('cva'),
         visible: true
     });
     
     // 创建影像底图图层
     AppState.baseLayers.img = new ol.layer.Tile({
-        source: createTiandituSource('img'),
+        source: production ? createGovernmentWms(wms.image) : createTiandituSource('img'),
         visible: false
     });
     
     // 创建影像注记图层
     AppState.baseLayers.imgLabel = new ol.layer.Tile({
-        source: createTiandituSource('cia'),
+        source: production ? null : createTiandituSource('cia'),
         visible: false
     });
     
@@ -542,6 +564,7 @@ function handlePointerMove(event) {
  * 刷新所有天地图源（KEY切换后调用）
  */
 function refreshTiandituSources() {
+    if (CONFIG.baseMap?.mode === 'production') return;
     AppState.baseLayers.vec.setSource(createTiandituSource('vec'));
     AppState.baseLayers.vecLabel.setSource(createTiandituSource('cva'));
     AppState.baseLayers.img.setSource(createTiandituSource('img'));
