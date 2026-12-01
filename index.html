@@ -442,6 +442,12 @@
             align-items: center;
         }
         
+        .selected-schools-header-actions { display: flex; align-items: center; gap: 8px; }
+        .selected-schools-toggle { border: 0; border-radius: 5px; padding: 4px 7px; background: rgba(255,255,255,.25); color: white; cursor: pointer; }
+        .selected-schools-panel.collapsed .school-list-filter-box,
+        .selected-schools-panel.collapsed .selected-schools-list { display: none; }
+        .selected-school-item.active { background: #e9eaff; }
+
         .selected-schools-count {
             background: rgba(255,255,255,0.3);
             padding: 2px 8px;
@@ -1105,7 +1111,10 @@
         <div class="selected-schools-panel" id="selected-schools-panel">
             <div class="selected-schools-header">
                 <span>学校列表</span>
-                <span class="selected-schools-count" id="selected-count">0</span>
+                <div class="selected-schools-header-actions">
+                    <span class="selected-schools-count" id="selected-count">0</span>
+                    <button type="button" class="selected-schools-toggle" id="schools-toggle" onclick="toggleSchoolsPanel()" aria-expanded="true" aria-controls="selected-schools-list">收起</button>
+                </div>
             </div>
             <div class="school-list-filter-box">
                 <input type="text" class="school-list-filter" id="school-list-filter" placeholder="🔍 过滤学校..." oninput="updateSelectedSchoolsPanel()">
@@ -1150,7 +1159,7 @@
             <input type="file" id="file-input" class="file-input" accept=".geojson,.json" onchange="handleFileImport(event)">
             
             <!-- 全览按钮 - 教育局查看模式：一键适配到所有学区 -->
-            <button class="clear-highlight-btn visible" id="clear-highlight-btn" onclick="clearAllHighlights()" title="全览视图">
+            <button class="clear-highlight-btn visible" id="clear-highlight-btn" onclick="clearAllHighlights()" title="取消选中并全览">
                 <span>🗺️</span>
                 <span>全览</span>
             </button>

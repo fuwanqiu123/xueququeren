@@ -412,13 +412,16 @@ function initMap() {
         style: function(feature) {
             // 根据学校颜色全局着色，透明度适中便于宏观查看重叠区域
             const color = feature.get('color') || '#667eea';
+            const selected = AppState.selectedSchool;
+            const isSelected = selected && feature.get('schoolId') === selected.id;
             return new ol.style.Style({
+                zIndex: isSelected ? 1 : 0,
                 fill: new ol.style.Fill({
-                    color: hexToRgba(color, 0.3)
+                    color: selected && !isSelected ? 'rgba(0,0,0,0)' : hexToRgba(color, isSelected ? 0.5 : 0.3)
                 }),
                 stroke: new ol.style.Stroke({
                     color: color,
-                    width: 2
+                    width: isSelected ? 4 : 2
                 })
             });
         },
@@ -568,11 +571,13 @@ function handleMapClick(event) {
     });
     
     // 显示信息面板，展示点击到的所有学校
+    if (clickedSchools.length) setSelectedSchool(clickedSchools[0]);
     showInfoPanel(clickedSchools);
     
     // 飞移到第一个学校的范围
     if (clickedSchools.length > 0 && clickedSchools[0].features && clickedSchools[0].features.length > 0) {
-        const extent = clickedSchools[0].features[0].getGeometry().getExtent();
+        const extent = ol.extent.createEmpty();
+        clickedSchools[0].features.forEach(feature => ol.extent.extend(extent, feature.getGeometry().getExtent()));
         AppState.map.getView().fit(extent, {
             padding: [100, 100, 250, 100],
             duration: 500
@@ -1106,12 +1111,29 @@ function flyToSchool(schoolId) {
 
 /**
  * 选择学校（定位并显示详情）
- * 教育局查看模式下：学区默认已全局着色，点击仅用于定位和信息展示
+ * 高亮学校的全部学区并显示详情
  */
+function setSelectedSchool(school) {
+    AppState.selectedSchool = school;
+    AppState.selectedFeature = school && school.features && school.features[0];
+    if (AppState.districtLayer) AppState.districtLayer.changed();
+    updateSelectedSchoolsPanel();
+}
+
+function toggleSchoolsPanel() {
+    const panel = document.getElementById('selected-schools-panel');
+    const collapsed = panel.classList.toggle('collapsed');
+    const button = document.getElementById('schools-toggle');
+    button.textContent = collapsed ? '展开' : '收起';
+    button.setAttribute('aria-expanded', String(!collapsed));
+}
+
 function selectSchool(school) {
-    // 飞移到学区（使用第一个特征的范围）
+    setSelectedSchool(school);
+    // 飞移到学区
     if (school.features && school.features.length > 0) {
-        const extent = school.features[0].getGeometry().getExtent();
+        const extent = ol.extent.createEmpty();
+        school.features.forEach(feature => ol.extent.extend(extent, feature.getGeometry().getExtent()));
         AppState.map.getView().fit(extent, {
             padding: [100, 100, 200, 100],
             duration: 500
@@ -1148,6 +1170,7 @@ function updateSelectedSchoolsPanel() {
     displaySchools.forEach(school => {
         const item = document.createElement('div');
         item.className = 'selected-school-item';
+        item.classList.toggle('active', AppState.selectedSchool === school);
         
         const colorDiv = document.createElement('div');
         colorDiv.className = 'selected-school-color';
@@ -1169,6 +1192,14 @@ function updateSelectedSchoolsPanel() {
         item.appendChild(colorDiv);
         item.appendChild(nameSpan);
         item.appendChild(editBtn);
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'selected-school-remove';
+        removeBtn.title = '从页面移除学校';
+        removeBtn.setAttribute('aria-label', `移除${school.name}`);
+        removeBtn.textContent = '×';
+        removeBtn.onclick = function(e) { e.stopPropagation(); removeSelectedSchool(school.id); };
+        item.appendChild(removeBtn);
         
         item.onclick = function(e) {
             if (e.target.classList.contains('selected-school-edit')) return;
@@ -1181,11 +1212,28 @@ function updateSelectedSchoolsPanel() {
 }
 
 /**
- * 从选中列表中移除学校（教育局查看模式下已弃用，保留兼容）
+ * 从当前页面移除学校及其图层，不修改原始数据
  */
 function removeSelectedSchool(schoolId) {
-    // 教育局查看模式下学区默认全局着色，不再需要移除高亮逻辑
-    console.log('[兼容] removeSelectedSchool 已弃用');
+    const school = AppState.schools.find(s => s.id === schoolId);
+    if (!school) return;
+    (school.features || []).forEach(feature => AppState.districtSource.removeFeature(feature));
+    (school.labelFeatures || []).forEach(feature => AppState.labelLayer.getSource().removeFeature(feature));
+    AppState.schools = AppState.schools.filter(s => s !== school);
+    if (AppState.selectedSchool === school) setSelectedSchool(null);
+    if (AppState.currentInfoSchools && AppState.currentInfoSchools.includes(school)) {
+        const remaining = AppState.currentInfoSchools.filter(s => s !== school);
+        if (remaining.length) {
+            showInfoPanel(remaining);
+            setSelectedSchool(remaining[0]);
+        } else {
+            AppState.currentInfoSchools = [];
+            document.getElementById('info-panel').classList.remove('active');
+        }
+    }
+    document.getElementById('search-dropdown').classList.remove('active');
+    updateSelectedSchoolsPanel();
+    showToast(`已从页面移除：${school.name}`);
 }
 
 /**
@@ -1251,12 +1299,14 @@ function switchInfoSchool(direction) {
     if (index >= schools.length) index = 0;
     
     AppState.currentInfoIndex = index;
+    setSelectedSchool(schools[index]);
     renderInfoPanel();
     
     // 飞移到对应的学校
     const school = schools[index];
     if (school.features && school.features.length > 0) {
-        const extent = school.features[0].getGeometry().getExtent();
+        const extent = ol.extent.createEmpty();
+        school.features.forEach(feature => ol.extent.extend(extent, feature.getGeometry().getExtent()));
         AppState.map.getView().fit(extent, {
             padding: [100, 100, 250, 100],
             duration: 500
@@ -1268,6 +1318,9 @@ function switchInfoSchool(direction) {
  * 全览视图 - 教育局查看模式下：一键适配到所有学区范围
  */
 function clearAllHighlights() {
+    setSelectedSchool(null);
+    document.getElementById('info-panel').classList.remove('active');
+    AppState.currentInfoSchools = [];
     fitToBounds();
     showToast('已适配到全览视图');
 }

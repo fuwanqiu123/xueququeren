@@ -5,3 +5,5 @@ output/pdf-web/
 
 # 本地生成的部署压缩包
 /output/*部署包.zip
+
+/output/学区工具统一部署/
